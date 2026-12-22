@@ -44,6 +44,12 @@ non-deterministic sources. `tools/input.test.mjs`, `tools/main.test.mjs` and
 renderer. `tools/play-probe.mjs` drives the real page in headless Chrome
 (18 acceptance checks: synthetic input, pause, tab-hidden, hi-score
 persistence, touch controls) — local only, not part of CI.
+`tools/smoke.mjs` is the ticket-18 gate: one command runs the smoke
+checks plus a perf window (default 60s: median fps >= 45 or adaptive
+downgrade, heap-growth check) and a 6x-CPU-throttle adaptive-quality
+proof, writing a JSON report + screenshot. `node tools/smoke.mjs
+[--quick]` (10s perf window for a fast pass) — local only, needs
+`google-chrome-stable`, not part of CI.
 
 ## Container
 
@@ -92,7 +98,7 @@ src/game/                   pure-logic core: config, rng, entities, state,
 src/render/                 procedural sprites, particles, parallax, renderer
 src/input/                  normalised keyboard/mouse/touch router + DOM binding
 src/ui/                     HUD view-model, localStorage persistence
-tools/                      dev server, tests, headless play probe
+tools/                      dev server, tests, headless play probe + smoke/perf gate
 .woodpecker/                lint, test (build/deploy land with the deploy ticket)
 Dockerfile nginx.conf       static host
 ```
