@@ -52,7 +52,7 @@ export function useBomb(state) {
   if (state.bombs <= 0 || state.phase === 'gameover') return false;
   state.bombs -= 1;
   for (const enemy of state.enemies) {
-    state.score += enemy.score; // flat: a bomb is not a combo kill
+    addFlatScore(state, enemy.score); // flat: a bomb is not a combo kill
   }
   state.enemies.length = 0;
   state.enemyBullets.length = 0;

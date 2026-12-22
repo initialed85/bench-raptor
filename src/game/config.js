@@ -33,8 +33,9 @@ export const PLAYER = Object.freeze({
   bulletDamage: 1,
   bulletRadius: 4,
   maxBank: 0.6, // banking value exposed to the renderer, -1..1 scaled
-  invulnTime: 2, // respawn invulnerability period, seconds
+  invulnTime: 2.5, // respawn invulnerability period, seconds
   startLives: 3,
+  maxLives: 5, // cap on lives from score milestones (see EXTRA_LIFE)
 });
 
 export const RAPID_MULTIPLIER = 0.55; // fire interval while Rapid is active
@@ -61,11 +62,18 @@ export const WAVE = Object.freeze({
   maxWorldSpeed: 220,
   budgetBase: 6, // enemies per wave in wave 1
   budgetPerWave: 3,
+  bossBudget: 6, // total spawns on a boss wave (boss + 5 escorts)
   bannerTime: 2.5, // seconds the wave banner is shown
   bossEvery: 5,
   hpGrowth: 0.12, // +12% enemy HP per wave
   fireGrowth: 0.08, // +8% enemy fire rate per wave
   maxFireMultiplier: 2.5,
+});
+
+// Every EXTRA_LIFE.every points of score earns a life (up to
+// PLAYER.maxLives). Keeps long runs recoverable without making lives free.
+export const EXTRA_LIFE = Object.freeze({
+  every: 10000,
 });
 
 export const COMBO = Object.freeze({

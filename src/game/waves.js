@@ -16,7 +16,9 @@ export function waveParams(wave) {
     hpMultiplier: 1 + WAVE.hpGrowth * (n - 1),
     fireRateMultiplier: Math.min(WAVE.maxFireMultiplier, 1 + WAVE.fireGrowth * (n - 1)),
     worldSpeed: Math.min(WAVE.maxWorldSpeed, WAVE.baseWorldSpeed + WAVE.worldSpeedPerWave * (n - 1)),
-    budget: WAVE.budgetBase + WAVE.budgetPerWave * (n - 1),
+    // Boss waves are the set-piece: the boss plus a handful of escorts,
+    // not the full formula budget on top of it.
+    budget: isBossWave(n) ? WAVE.bossBudget : WAVE.budgetBase + WAVE.budgetPerWave * (n - 1),
     isBossWave: isBossWave(n),
   };
 }

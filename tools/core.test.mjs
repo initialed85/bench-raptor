@@ -21,7 +21,7 @@ import {
 import { addKillScore, comboMultiplier, updateCombo } from '../src/game/score.js';
 import { createBullet, createEnemyBullet, createHazard, createPowerUp, clampToPlayfield } from '../src/game/entities.js';
 import { resolveCollisions } from '../src/game/collisions.js';
-import { PLAYER, POWERUP, GAME_CONFIG } from '../src/game/config.js';
+import { EXTRA_LIFE, PLAYER, POWERUP, WAVE, GAME_CONFIG } from '../src/game/config.js';
 
 const DT = 1 / 60;
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -119,13 +119,17 @@ test('player fires forward only when input.fire and cooldown allows', () => {
 
 test('wave params escalate: spawn rate, HP, fire rate, world speed, budget', () => {
   const w1 = waveParams(1);
-  const w10 = waveParams(10);
-  assert.ok(w10.spawnInterval < w1.spawnInterval);
-  assert.ok(w10.hpMultiplier > w1.hpMultiplier);
-  assert.ok(w10.fireRateMultiplier > w1.fireRateMultiplier);
-  assert.ok(w10.worldSpeed > w1.worldSpeed);
-  assert.ok(w10.budget > w1.budget);
+  const w9 = waveParams(9);
+  assert.ok(w9.spawnInterval < w1.spawnInterval);
+  assert.ok(w9.hpMultiplier > w1.hpMultiplier);
+  assert.ok(w9.fireRateMultiplier > w1.fireRateMultiplier);
+  assert.ok(w9.worldSpeed > w1.worldSpeed);
+  assert.ok(w9.budget > w1.budget);
   assert.equal(waveParams(0).budget, w1.budget, 'wave 0 clamps to wave 1');
+  // Boss waves cap the budget at the boss plus a few escorts.
+  assert.equal(waveParams(5).budget, WAVE.bossBudget);
+  assert.equal(waveParams(10).budget, WAVE.bossBudget);
+  assert.ok(waveParams(5).isBossWave && waveParams(10).isBossWave);
 });
 
 test('banner shows between waves, then the wave starts', () => {
@@ -190,7 +194,12 @@ test('gunship fires aimed bursts; boss fires patterned volleys', () => {
   boss.y = 100;
   bossState.enemies.push(boss);
   run(bossState, 30, {});
+  assert.equal(bossState.enemyBullets.length, 0, 'boss waits before its first volley (telegraphed entry)');
+  run(bossState, 90, {});
   assert.ok(bossState.enemyBullets.length >= 3, 'boss should fire patterned volleys');
+  // Aimed triple is fanned, not three identical bullets.
+  const speeds = new Set(bossState.enemyBullets.slice(0, 3).map((b) => `${b.vx.toFixed(2)},${b.vy.toFixed(2)}`));
+  assert.equal(speeds.size, 3, 'aimed triple bullets have distinct velocities');
 });
 
 test('boss cadence: every 5th wave spawns a boss, others do not', () => {
@@ -218,6 +227,18 @@ test('player bullet damages enemy and kills at zero HP, awarding score', () => {
   assert.equal(state.enemies.length, 0);
   assert.equal(state.bullets.length, 0);
   assert.ok(state.score > scoreBefore);
+});
+
+test('score milestones grant extra lives, capped at PLAYER.maxLives', () => {
+  const state = createGame(1);
+  assert.equal(state.lives, PLAYER.startLives);
+  addKillScore(state, EXTRA_LIFE.every); // x1: crosses the first milestone
+  assert.equal(state.lives, PLAYER.startLives + 1);
+  assert.equal(state.nextExtraLife, EXTRA_LIFE.every * 2);
+  state.lives = PLAYER.maxLives;
+  addKillScore(state, EXTRA_LIFE.every * 3); // crosses two more milestones at the cap
+  assert.equal(state.lives, PLAYER.maxLives, 'lives never exceed the cap');
+  assert.equal(state.nextExtraLife, EXTRA_LIFE.every * 5, 'milestones still advance at the cap');
 });
 
 test('enemy bullet hits player; hazards block enemy fire and hurt player', () => {
