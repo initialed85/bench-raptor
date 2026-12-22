@@ -72,15 +72,20 @@ export class Parallax {
     ctx.globalAlpha = 1;
   }
 
-  /** Far ridge: one row, bottom-anchored at the horizon, drifting sideways. */
+  /** Far ridge: one row, bottom-anchored at the horizon, drifting sideways.
+   *  Phase-locked like the vertical layers: the strip index derives from
+   *  the same `travelled` as the pixel offset, so at the drift wrap the
+   *  same tile continues at the same screen position instead of snapping. */
   #drawAnchoredRow(ctx, layer, scrollY) {
     const horizon = layer.bottom * this.height;
-    const offset = mod(scrollY * layer.rate * 0.6, layer.tileW);
+    const travelled = scrollY * layer.rate * 0.6;
+    const offset = mod(travelled, layer.tileW);
+    const baseCol = Math.floor(travelled / layer.tileW);
     const y = horizon - layer.tileH;
     ctx.save();
     ctx.globalAlpha = layer.alpha;
     for (let col = -1; col * layer.tileW - offset < this.width; col++) {
-      const name = layer.strip[0][mod(col, layer.strip[0].length)];
+      const name = layer.strip[0][mod(baseCol + col, layer.strip[0].length)];
       const sprite = this.factory.get(name) || this.factory.get(name.split(':')[0]);
       if (sprite) ctx.drawImage(sprite, col * layer.tileW - offset, y);
     }

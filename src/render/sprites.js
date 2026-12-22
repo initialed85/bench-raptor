@@ -257,10 +257,11 @@ function drawTerrain(ctx, w, h, variant, rng) {
   const kind = variant; // 'grass' | 'desert' | 'water' | 'road' | 'crater' | 'mountain'
   if (kind === 'mountain') {
     ctx.clearRect(0, 0, w, h); // transparent: far parallax layer over the sky/ground
-    // Periodic skyline: knots at x=0, w/3, 2w/3, w with knot[0] shared by
-    // both edges, so the silhouette matches at the tile's left/right edges
-    // and the ridge tiles horizontally with no seam.
-    const knots = [randRange(rng, 0.35, 0.7), randRange(rng, 0.12, 0.45), randRange(rng, 0.3, 0.65)];
+    // Periodic skyline: knots at x=0, w/3, 2w/3, w. The edge knot is a
+    // constant shared by every mountain tile, so adjacent tiles (whatever
+    // variant the strip picked) meet at the same height with no step.
+    // Only the inner knots vary with the seed.
+    const knots = [0.55, randRange(rng, 0.12, 0.45), randRange(rng, 0.3, 0.65)];
     const skyline = (x) => {
       const seg = x / (w / 3), i = Math.min(2, Math.floor(seg)), t = seg - i;
       return (knots[i] + (knots[(i + 1) % 3] - knots[i]) * t) * h;

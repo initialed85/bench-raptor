@@ -232,6 +232,41 @@ test('parallax scroll is phase-locked and bands blend instead of hard-clipping',
   assert.match(body, /#haze\(ctx, bandTop\)/, 'mid band must fade into the sky, not hard-cut');
 });
 
+test('far ridge is phase-locked across the drift wrap (no one-tile snap)', async () => {
+  const { Parallax, PARALLAX_LAYERS } = await import('../src/render/parallax.js');
+  const factory = { get: (name) => ({ name }) };
+  const far = PARALLAX_LAYERS.find((l) => l.name === 'far');
+  const farY = far.bottom * 720 - far.tileH;
+  const farCalls = (scrollY) => {
+    const calls = [];
+    const ctx = {
+      globalAlpha: 1,
+      createLinearGradient: () => ({ addColorStop() {} }),
+      fillRect() {}, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+      drawImage(sprite, x, y) { calls.push({ sprite, x, y }); },
+    };
+    new Parallax(factory, { width: 960, height: 720, seed: 4242 }).draw(ctx, scrollY);
+    return calls.filter((c) => c.y === farY).sort((a, b) => a.x - b.x);
+  };
+  // Drift wrap: travelled = scrollY * 0.22 * 0.6 crosses tileW (128) at ~969.7.
+  const before = farCalls(969), after = farCalls(970);
+  // The slot at the left edge: x≈0 on both sides (just below/above the wrap).
+  const firstBefore = before.find((c) => c.x > -1.5 && c.x < 1.5);
+  const firstAfter = after.find((c) => c.x > -1.5 && c.x < 1.5);
+  assert.ok(firstBefore && firstAfter, 'far row drawn on both sides of the wrap');
+  assert.equal(firstAfter.sprite.name, firstBefore.sprite.name,
+    'same tile must continue across the wrap (strip index phase-locked to offset)');
+  assert.ok(Math.abs(firstAfter.x - firstBefore.x) < 1.5, 'screen position must not snap at the wrap');
+  for (const seq of [before, after]) {
+    for (let i = 1; i < seq.length; i++) assert.ok(Math.abs(seq[i].x - seq[i - 1].x - 128) < 1e-6, 'far tiles must be evenly spaced');
+  }
+});
+
+test('mountain edge knot is shared across variants (no step between adjacent tiles)', () => {
+  const body = read('src/render/sprites.js');
+  assert.match(body, /const knots = \[0\.55,/, 'edge knot must be a constant, not seeded per variant');
+});
+
 test('drainEvents clears every event alias, not just `events`', () => {
   const raw = { lastEvents: [{ type: 'kill', x: 1, y: 2 }], eventQueue: [{ type: 'hit' }] };
   const s = normalize(raw, { drainEvents: true });
