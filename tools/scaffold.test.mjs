@@ -98,11 +98,15 @@ test('.dockerignore keeps tools, tests, and CI config out of the image', () => {
 
 /* ---- CI ----------------------------------------------------------------- */
 
-test('CI has lint and test workflows, but no build.yaml yet', () => {
+test('CI has lint, test and build workflows', () => {
   assert.ok(existsSync(join(ROOT, '.woodpecker/lint.yaml')), '.woodpecker/lint.yaml missing');
   assert.ok(existsSync(join(ROOT, '.woodpecker/test.yaml')), '.woodpecker/test.yaml missing');
-  assert.ok(!existsSync(join(ROOT, '.woodpecker/build.yaml')),
-    'build.yaml belongs to the deploy ticket, not the scaffold');
+  assert.ok(existsSync(join(ROOT, '.woodpecker/build.yaml')), '.woodpecker/build.yaml missing');
+  const buildYaml = read('.woodpecker/build.yaml');
+  assert.match(buildYaml, /docker\.io\/initialed85\/bench-raptor-frontend/);
+  assert.match(buildYaml, /dir: clusters\/dev\/applications\/raptor/);
+  assert.match(buildYaml, /branch: master/);
+  assert.match(buildYaml, /event: push/);
   const testYaml = read('.woodpecker/test.yaml');
   assert.match(testYaml, /node:22/);
   assert.match(testYaml, /node --test tools\/\*\.test\.mjs/);
