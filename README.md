@@ -6,9 +6,11 @@ built as a benchmark for local LLMs via slop-bot.
 **Live: https://raptor.dev.initialed85.cc** (home-dev) — deploy is not wired yet
 (see below); the host above is the target, not a live service.
 
-Status: scaffold only (ticket 12). Shell, static host, CI gates and dev loop
-are in place; no gameplay yet. The lead decomposes the epic into dev tickets
-and drives it to shipped.
+Status: pure game core landed (ticket 13) on top of the scaffold (ticket 12).
+`src/game/` is a deterministic, DOM-free core — seeded rng, waves, enemies,
+bullets, collisions, power-ups, score/combo, hazards — driven by
+`update(state, input, dt)`. The renderer/input/audio shells come in later
+tickets; the lead decomposes the epic and drives it to shipped.
 
 ## Run it
 
@@ -28,10 +30,12 @@ No build step, no dependencies to install:
 node --test tools/*.test.mjs
 ```
 
-Pass the test files, not the directory. The scaffold suite guards the shell
-shape, the placeholder `src/game/config.js`, and the no-build / no-dependency /
-no-binary-asset rules; the core ticket replaces the placeholder tests with
-real game-logic tests.
+Pass the test files, not the directory. `tools/scaffold.test.mjs` guards the
+shell shape and the no-build / no-dependency / no-binary-asset rules;
+`tools/core.test.mjs` covers the pure core: seeded determinism, wave scaling,
+collisions, power-up expiry, combo decay, lives/respawn and boss cadence,
+plus a grep gate that `src/game/` stays free of DOM/Canvas/audio and
+non-deterministic sources.
 
 ## Container
 
@@ -73,7 +77,9 @@ python3 ../home-ops/hack/check-woodpecker-config.py .woodpecker/*.yaml
 
 ```
 index.html style.css        shell: canvas playfield, HUD, overlay placeholders
-src/game/                   pure-logic core (config placeholder for now)
+src/game/                   pure-logic core: config, rng, entities, state,
+                            bullets, enemies, waves, hazards, powerups,
+                            score, collisions, update
 tools/                      dev server, tests
 .woodpecker/                lint, test (build/deploy land with the deploy ticket)
 Dockerfile nginx.conf       static host
