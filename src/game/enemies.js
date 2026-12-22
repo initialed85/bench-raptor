@@ -8,6 +8,7 @@
 import { addKillScore } from './score.js';
 import { createEnemyBullet, directionTo, offPlayfield, playfield } from './entities.js';
 import { dropPowerUp } from './powerups.js';
+import { pushEvent } from './events.js';
 
 export const ARCHETYPES = Object.freeze({
   drone: { hp: 2, speed: 95, radius: 13, score: 100, dropChance: 0.05 },
@@ -154,6 +155,9 @@ export function damageEnemy(state, enemy, damage) {
   const dealt = Math.max(1, damage - enemy.armour);
   enemy.hp -= dealt;
   if (enemy.hp > 0) return false;
+  pushEvent(state, 'explosion', {
+    kind: enemy.type, boss: enemy.type === 'boss', x: enemy.x, y: enemy.y, score: enemy.score,
+  });
   addKillScore(state, enemy.score);
   if (state.rng.chance(enemy.dropChance)) {
     const type = state.rng.pick(['spread', 'rapid', 'shield', 'bomb']);

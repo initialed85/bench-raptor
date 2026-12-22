@@ -6,6 +6,7 @@
 import { PLAYER, SPREAD_ANGLE } from './config.js';
 import { createBullet, offPlayfield } from './entities.js';
 import { fireInterval, isSpreadActive } from './powerups.js';
+import { pushEvent } from './events.js';
 
 export function tryFire(state, dt) {
   const player = state.player;
@@ -13,6 +14,7 @@ export function tryFire(state, dt) {
   player.fireCooldown -= dt;
   if (player.fireCooldown > 0) return;
   player.fireCooldown = fireInterval(state);
+  pushEvent(state, 'shoot', { x: player.x, y: player.y });
   const angles = isSpreadActive(state) ? [-SPREAD_ANGLE, 0, SPREAD_ANGLE] : [0];
   for (const angle of angles) {
     state.bullets.push(

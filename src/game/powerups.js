@@ -8,6 +8,7 @@
 import { PLAYER, POWERUP, RAPID_MULTIPLIER } from './config.js';
 import { addFlatScore } from './score.js';
 import { createPowerUp, directionTo, offPlayfield } from './entities.js';
+import { pushEvent } from './events.js';
 
 export const POWERUP_TYPES = ['spread', 'rapid', 'shield', 'bomb'];
 
@@ -29,6 +30,7 @@ export function applyPowerUp(state, type) {
     default:
       throw new Error(`unknown power-up type: ${type}`);
   }
+  pushEvent(state, 'pickup', { powerUp: type });
   addFlatScore(state, POWERUP.pickupScore);
 }
 
@@ -54,6 +56,7 @@ export function useBomb(state) {
   }
   state.enemies.length = 0;
   state.enemyBullets.length = 0;
+  pushEvent(state, 'bomb');
   return true;
 }
 

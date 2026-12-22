@@ -118,6 +118,8 @@ export function eventKind(event) {
   const raw = String(firstOf(event, ['type', 'kind', 'name', 'event']) || '').toLowerCase();
   if (!raw) return null;
   if (raw.includes('boss') && (raw.includes('death') || raw.includes('kill') || raw.includes('destroy'))) return 'bossDeath';
+  if (raw.includes('explosion')) return event.boss || event.kind === 'boss' ? 'bossDeath' : 'kill';
+  if (raw.includes('bomb')) return 'kill';
   if (raw.includes('boss')) return 'boss';
   if (raw.includes('pickup') || raw.includes('powerup') || raw.includes('power-up') || raw.includes('collect')) return 'pickup';
   if (raw.includes('playerhit') || raw.includes('player_hit') || raw.includes('playerhurt') || raw.includes('damage') && raw.includes('player')) return 'playerHit';
