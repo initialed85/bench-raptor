@@ -6,11 +6,15 @@ built as a benchmark for local LLMs via slop-bot.
 **Live: https://raptor.dev.initialed85.cc** (home-dev) — deploy is not wired yet
 (see below); the host above is the target, not a live service.
 
-Status: pure game core landed (ticket 13) on top of the scaffold (ticket 12).
-`src/game/` is a deterministic, DOM-free core — seeded rng, waves, enemies,
-bullets, collisions, power-ups, score/combo, hazards — driven by
-`update(state, input, dt)`. The renderer/input/audio shells come in later
-tickets; the lead decomposes the epic and drives it to shipped.
+Status: playable (tickets 12–15). `src/game/` is a deterministic, DOM-free
+core — seeded rng, waves, enemies, bullets, collisions, power-ups,
+score/combo, hazards — driven by `update(state, input, dt)`. `src/main.js`
+wires it to the procedural renderer (`src/render/`) through the input
+router (`src/input/`) on a fixed-step rAF loop; HUD/overlays are DOM, and
+hi-score + mute persist in `localStorage`. Audio synth lands in a later
+ticket (M already persists the mute flag). Controls: WASD/arrows, Space or
+hold mouse/touch to fire, B bomb, P/Esc pause, Enter/R restart; touch
+devices get a virtual joystick + fire button.
 
 ## Run it
 
@@ -35,7 +39,11 @@ shell shape and the no-build / no-dependency / no-binary-asset rules;
 `tools/core.test.mjs` covers the pure core: seeded determinism, wave scaling,
 collisions, power-up expiry, combo decay, lives/respawn and boss cadence,
 plus a grep gate that `src/game/` stays free of DOM/Canvas/audio and
-non-deterministic sources.
+non-deterministic sources. `tools/input.test.mjs`, `tools/main.test.mjs` and
+`tools/render.test.mjs` cover the input router, fixed-step loop, HUD and
+renderer. `tools/play-probe.mjs` drives the real page in headless Chrome
+(18 acceptance checks: synthetic input, pause, tab-hidden, hi-score
+persistence, touch controls) — local only, not part of CI.
 
 ## Container
 
@@ -76,11 +84,15 @@ python3 ../home-ops/hack/check-woodpecker-config.py .woodpecker/*.yaml
 ## Layout
 
 ```
-index.html style.css        shell: canvas playfield, HUD, overlay placeholders
+index.html style.css        shell: canvas playfield, HUD, overlays, touch controls
+src/main.js                 fixed-step rAF loop, phases, hi-score/mute, debug handle
 src/game/                   pure-logic core: config, rng, entities, state,
                             bullets, enemies, waves, hazards, powerups,
                             score, collisions, update
-tools/                      dev server, tests
+src/render/                 procedural sprites, particles, parallax, renderer
+src/input/                  normalised keyboard/mouse/touch router + DOM binding
+src/ui/                     HUD view-model, localStorage persistence
+tools/                      dev server, tests, headless play probe
 .woodpecker/                lint, test (build/deploy land with the deploy ticket)
 Dockerfile nginx.conf       static host
 ```
