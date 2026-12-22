@@ -1,0 +1,28 @@
+<!doctype html>
+<!--
+  RAPTOR renderer demo (ticket 14): synthetic seeded state driving the real
+  renderer — no game core. Query params: ?seed=7 ?quality=low ?reduced=1.
+  The main game (ticket 15) will wire the real core into index.html instead.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>RAPTOR — renderer demo</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  #demo-hud { position: absolute; top: .75rem; left: .75rem; color: #f4f7ff;
+    font: 12px system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase;
+    background: rgba(10,14,26,.7); padding: .4rem .6rem; border-radius: 6px; }
+</style>
+</head>
+<body>
+<main id="game-shell">
+  <canvas id="game" width="960" height="720" tabindex="0" role="application"
+          aria-label="RAPTOR renderer demo playfield"></canvas>
+  <div id="demo-hud">renderer demo · synthetic state · window.__raptor</div>
+</main>
+<script type="module" src="src/render/demo.js"></script>
+</body>
+</html>

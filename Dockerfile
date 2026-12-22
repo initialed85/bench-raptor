@@ -8,7 +8,7 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Only the files the browser actually fetches. Everything else (tools/, tests, CI config, docs)
 # stays out of the image — see .dockerignore.
-COPY index.html style.css /usr/share/nginx/html/
+COPY index.html demo.html style.css /usr/share/nginx/html/
 COPY src/ /usr/share/nginx/html/src/
 
 EXPOSE 8080
