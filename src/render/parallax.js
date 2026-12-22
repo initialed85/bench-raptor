@@ -62,7 +62,8 @@ export class Parallax {
         const y = row * layer.tileH - offset;
         const stripRow = layer.strip[(((baseRow + row) % layer.strip.length) + layer.strip.length) % layer.strip.length];
         for (let col = 0; col * layer.tileW < this.width; col++) {
-          const sprite = this.factory.get(stripRow[col]);
+          // Fall back to the base variant if a `:alt` tile was never built.
+          const sprite = this.factory.get(stripRow[col]) || this.factory.get(stripRow[col].split(':')[0]);
           if (sprite) ctx.drawImage(sprite, col * layer.tileW, y);
         }
       }

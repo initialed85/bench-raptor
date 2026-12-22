@@ -369,9 +369,11 @@ export function buildSpriteFactory(seed = 1337) {
       const canvas = makeCanvas(spec.w, spec.h);
       const ctx = ctxOf(canvas);
       const rng = mulberry32((seed ^ seedFor(spec.name, variant)) >>> 0);
-      const key = spec.kind === 'powerup' ? variant : variant;
       if (spec.kind === 'terrain') drawTerrain(ctx, spec.w, spec.h, terrainKind, rng);
-      else if (spec.kind === 'powerup') drawPowerup(ctx, spec.w, spec.h, key);
+      // Icon type comes from the catalogue name (powerup-spread, ...), not
+      // the variant — every power-up declares variants: ['default'], so
+      // keying on `variant` would render all four icons as `spread`.
+      else if (spec.kind === 'powerup') drawPowerup(ctx, spec.w, spec.h, spec.name.replace('powerup-', ''));
       else DRAWERS[spec.kind] ? DRAWERS[spec.kind](ctx, spec.w, spec.h, variant) : DRAWERS[baseName](ctx, spec.w, spec.h, variant);
       sprites.set(`${spec.name}:${variant}`, canvas);
       if (!sprites.has(spec.name)) sprites.set(spec.name, canvas);

@@ -54,6 +54,9 @@ export class Renderer {
     this._lastTime = 0;
     this._elapsed = 0;
     this._lastBulletCount = 0;
+    this._scroll = 0; // accumulated from worldSpeed when the core has no scrollY
+    this._prev = null; // last normalized snapshot, for state-delta juice
+    this._bannerKey = null;
     this._vignette = null;
     this._hitFlashRed = 0;
     this.resize();
@@ -182,6 +185,42 @@ export class Renderer {
     return kind;
   }
 
+  /**
+   * Juice inferred from the previous frame's normalized state. Purely
+   * positional disappearance: an enemy/power-up that was on-screen and is
+   * gone (and not just moved a little) is treated as killed/collected.
+   * Capped per frame so wave resets don't detonate the whole field.
+   */
+  _diffJuice(s) {
+    const prev = this._prev;
+    if (!prev || s.paused || (s.phase && s.phase !== 'playing')) return;
+    const q = this.qualityLevel, rm = this.reducedMotion;
+    let explosions = 0;
+    for (const e of prev.enemies) {
+      if (e.y < 0 || e.y > this.height || e.x < 0 || e.x > this.width) continue;
+      const survived = s.enemies.some((c) => Math.abs(c.x - e.x) < 40 && Math.abs(c.y - e.y) < 40);
+      if (survived || explosions >= 3) continue;
+      explosions++;
+      if (e.kind === 'boss') {
+        this.particles.fireworks(e.x, e.y, { level: q, reducedMotion: rm });
+        this.addShake(16);
+        this.popup(e.x, e.y - 20, 'BOSS DOWN!', '#fde68a');
+      } else {
+        this.particles.explosion(e.x, e.y, { level: q, reducedMotion: rm });
+        this.popup(e.x, e.y - 12, killPopupText(e.score ?? 100, s.combo));
+        if (!rm) this.addShake(2);
+      }
+    }
+    for (const p of prev.powerUps) {
+      if (p.y < 0 || p.y > this.height) continue;
+      const survived = s.powerUps.some((c) => Math.abs(c.x - p.x) < 40 && Math.abs(c.y - p.y) < 40);
+      if (!survived) this.emit({ type: 'pickup', x: p.x, y: p.y, powerUp: String(p.kind).replace('powerup-', '') });
+    }
+    if (s.lives < prev.lives && s.player) {
+      this.emit({ type: 'playerHit', x: s.player.x, y: s.player.y });
+    }
+  }
+
   /* ------------------------------ drawing -------------------------------- */
 
   _drawSprite(name, x, y, { flip = false, bank = 0, alpha = 1, scale = 1, flash = 0 } = {}) {
@@ -259,6 +298,17 @@ export class Renderer {
 
     const s = normalize(state, { drainEvents: true });
     for (const event of s.events) this.emit(event);
+    // Ticket-13 core has no events queue: infer juice from state deltas
+    // (enemy/power-up disappearing, lives dropping) when no events arrived.
+    if (!s.events.length) this._diffJuice(s);
+    this._prev = {
+      enemies: s.enemies.map((e) => ({ x: e.x, y: e.y, kind: e.kind, score: e.raw?.score })),
+      powerUps: s.powerUps.map((p) => ({ x: p.x, y: p.y, kind: p.kind })),
+      lives: s.lives,
+    };
+    // Core exposes worldSpeed, not a scroll offset: accumulate it here.
+    if (s.scrollY > 0) this._scroll = s.scrollY;
+    else this._scroll += (s.worldSpeed || 0) * dt;
 
     // Muzzle flash when the bullet count rises (no event needed from core).
     if (s.bullets.length > this._lastBulletCount && s.player) {
@@ -282,7 +332,7 @@ export class Renderer {
       ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
     }
 
-    this.parallax.draw(ctx, s.scrollY);
+    this.parallax.draw(ctx, this._scroll);
 
     for (const h of s.hazards) {
       const name = h.kind === 'crystal' ? 'hazard:crystal' : 'hazard:rock';
@@ -348,7 +398,10 @@ export class Renderer {
       ctx.fillRect(0, 0, this.width, this.height);
     }
 
-    if (s.banner) this.showBanner(typeof s.banner === 'string' ? s.banner : s.banner.text || `WAVE ${s.wave}`, 2.2);
+    const bannerText = typeof s.banner === 'string' ? s.banner : s.banner?.text || null;
+    const bannerKey = bannerText || (s.phase === 'gameover' ? 'GAME OVER' : null);
+    if (bannerKey && bannerKey !== this._bannerKey) { this.showBanner(bannerKey, 2.2); this._bannerKey = bannerKey; }
+    if (!bannerKey) this._bannerKey = null;
     if (this.banner && this._elapsed < this.banner.until) {
       const remain = this.banner.until - this._elapsed;
       ctx.save();

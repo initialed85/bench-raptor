@@ -1,11 +1,15 @@
 /**
  * Tolerant adapter between the pure core's state and the renderer.
  *
- * Ticket 13's core is still landing; the renderer must not guess field
- * names in draw code. All aliasing lives here, and every lookup falls back
- * safely: `normalize(null)` returns an empty, renderable state. The
- * renderer never mutates the input; events are *copied* (and optionally
- * drained by the caller when `drain` is true).
+ * Ticket 13's core (src/game/) lands separately; the renderer must not guess
+ * field names in draw code. All aliasing lives here, and every lookup falls
+ * back safely: `normalize(null)` returns an empty, renderable state. Events
+ * are *copied* (see the drainEvents note below).
+ *
+ * The renderer never mutates core state on a plain normalize(); the only
+ * exception is `drainEvents: true`, which empties *every* alias array that
+ * supplied events (events/lastEvents/eventQueue/notifications) so the
+ * renderer's once-per-frame consumption never re-emits.
  *
  * Accepted shapes (first hit wins):
  *   player: state.player | state.jet | state.ship
@@ -71,11 +75,22 @@ export function normalize(state, { drainEvents = false } = {}) {
   const s = state && typeof state === 'object' ? state : {};
   const rawEvents = list(firstOf(s, ['events', 'lastEvents', 'eventQueue', 'notifications']));
   const events = rawEvents.map((e) => (e && typeof e === 'object' ? { ...e } : { type: String(e) }));
-  if (drainEvents && Array.isArray(s.events)) s.events.length = 0;
+  if (drainEvents) {
+    for (const key of ['events', 'lastEvents', 'eventQueue', 'notifications']) {
+      if (Array.isArray(s[key])) s[key].length = 0;
+    }
+  }
 
   const scoreObj = firstOf(s, ['score']) && typeof s.score === 'object' ? s.score : null;
+  const player = normPlayer(firstOf(s, ['player', 'jet', 'ship']));
+  // Ticket-13 core keeps the shield flag on the state, not the player.
+  if (player && player.shield === false && firstOf(s, ['shield']) !== undefined) {
+    player.shield = Boolean(firstOf(s, ['shield']));
+  }
+  const phase = firstOf(s, ['phase']) || null;
+  const bannerText = firstOf(s, ['bannerText']);
   return {
-    player: normPlayer(firstOf(s, ['player', 'jet', 'ship'])),
+    player,
     enemies: list(firstOf(s, ['enemies', 'hostiles'])).map(normEntity).filter(Boolean),
     bullets: list(firstOf(s, ['bullets', 'playerBullets', 'shots'])).map(normEntity).filter(Boolean),
     enemyBullets: list(firstOf(s, ['enemyBullets', 'hostileBullets', 'enemyShots'])).map(normEntity).filter(Boolean),
@@ -88,9 +103,11 @@ export function normalize(state, { drainEvents = false } = {}) {
     lives: num(firstOf(s, ['lives']), 3),
     wave: num(firstOf(s, ['wave', 'waveNumber']), 1),
     combo: num(firstOf(s, ['combo', 'comboCount']) ?? scoreObj?.combo, 0),
-    banner: firstOf(s, ['waveBanner', 'banner', 'announcement']) || null,
+    banner: firstOf(s, ['waveBanner', 'banner', 'announcement']) || (phase === 'banner' && bannerText ? bannerText : null),
+    phase,
+    bannerTimer: num(firstOf(s, ['bannerTimer']), 0),
     paused: Boolean(firstOf(s, ['paused', 'isPaused'])),
-    gameOver: Boolean(firstOf(s, ['gameOver', 'isGameOver'])),
+    gameOver: Boolean(firstOf(s, ['gameOver', 'isGameOver'])) || phase === 'gameover',
     events,
   };
 }

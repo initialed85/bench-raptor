@@ -166,6 +166,64 @@ test('eventKind maps core event names to juice kinds', () => {
   assert.equal(eventKind(null), null);
 });
 
+/* ---- reviewer regressions (PR #4) --------------------------------------- */
+
+test('power-up icons are keyed by catalogue name, not variant (all were spread)', () => {
+  const body = read('src/render/sprites.js');
+  assert.match(body, /drawPowerup\(ctx, spec\.w, spec\.h, spec\.name\.replace\('powerup-', ''\)\)/);
+  for (const type of POWERUP_TYPES) {
+    assert.ok(spriteByName(`powerup-${type}`), `missing powerup-${type}`);
+  }
+  // Every power-up spec name parses back to a distinct POWERUP_TYPES entry.
+  const parsed = spriteNames('powerup').map((n) => n.replace('powerup-', ''));
+  assert.deepEqual([...parsed].sort(), [...POWERUP_TYPES].sort());
+});
+
+test('every :alt tile parallax may generate exists in the catalogue', async () => {
+  const { PARALLAX_LAYERS } = await import('../src/render/parallax.js');
+  for (const layer of PARALLAX_LAYERS) {
+    for (const base of layer.tiles || [layer.tile]) {
+      const spec = spriteByName(base);
+      assert.ok(spec, `parallax references unknown tile ${base}`);
+      assert.ok(spec.variants.includes('alt'), `${base} needs an alt variant (parallax generates :alt)`);
+    }
+  }
+});
+
+test('drainEvents clears every event alias, not just `events`', () => {
+  const raw = { lastEvents: [{ type: 'kill', x: 1, y: 2 }], eventQueue: [{ type: 'hit' }] };
+  const s = normalize(raw, { drainEvents: true });
+  assert.equal(s.events.length, 1);
+  assert.equal(raw.lastEvents.length, 0);
+  assert.equal(raw.eventQueue.length, 0);
+});
+
+/* ---- ticket-13 core shape ----------------------------------------------- */
+
+test('adapter reads the real core shape: powerups, invuln, top-level shield, phase/bannerText, worldSpeed', () => {
+  const raw = {
+    phase: 'banner', bannerText: 'WAVE 2', bannerTimer: 1.5,
+    player: { x: 480, y: 600, vx: 10, vy: 0, radius: 16, alive: true, bank: 0.3, invuln: 0.8 },
+    shield: true, worldSpeed: 140, lives: 2, score: 1200, comboCount: 3,
+    enemies: [{ type: 'weaver', x: 100, y: 100, hp: 2, maxHp: 3, phase: 1.2 }],
+    powerups: [{ type: 'rapid', x: 50, y: 60, vx: 0, vy: 20 }],
+    bullets: [{ x: 1, y: 2, vx: 0, vy: -600, friendly: true }],
+    enemyBullets: [{ x: 3, y: 4, vx: 0, vy: 300, friendly: false }],
+  };
+  const s = normalize(raw);
+  assert.equal(s.player.invulnerable, true);
+  assert.equal(s.player.shield, true);
+  assert.equal(s.player.bank, 0.3);
+  assert.equal(s.phase, 'banner');
+  assert.equal(s.banner, 'WAVE 2');
+  assert.equal(s.worldSpeed, 140);
+  assert.equal(s.combo, 3);
+  assert.equal(s.enemies[0].kind, 'weaver');
+  assert.equal(s.powerUps[0].kind, 'rapid');
+  assert.equal(s.bullets.length, 1);
+  assert.equal(s.enemyBullets.length, 1);
+});
+
 /* ---- repo invariants ---------------------------------------------------- */
 
 test('no binary asset files anywhere in the repo', () => {
