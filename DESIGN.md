@@ -125,6 +125,7 @@ the bot target leading first and re-measure before touching constants.
 
 ## What is deliberately not tuned here
 
-Audio (WebAudio synth, ticket 16), renderer sprite tuning, and the
-headless performance smoke (ticket 18) are separate tickets. The core
-numbers above are complete without them.
+Audio (WebAudio synth, ticket 16) and the headless performance smoke
+(ticket 18) are separate tickets, now shipped; they consume the core's
+events/numbers without changing them. Renderer sprite tuning lives in
+`src/render/` and is covered by `tools/render.test.mjs`.
