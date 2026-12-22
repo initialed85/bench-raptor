@@ -1,9 +1,9 @@
 <!doctype html>
 <!--
-  RAPTOR — shell. No build step: this file, style.css and src/ are served verbatim.
-  Every asset is generated at runtime (procedural sprites, WebAudio synth), so there
-  are no image or sample files to load. No game logic is wired yet — the HUD and
-  overlay containers below are styling-only placeholders for later tickets.
+  RAPTOR — no build step: this file, style.css and src/ are served verbatim.
+  Every asset is generated at runtime (procedural sprites, WebAudio synth),
+  so there are no image or sample files to load. src/main.js wires the pure
+  core (src/game/) to the renderer (src/render/) via the input router.
 -->
 <html lang="en">
 <head>
@@ -20,40 +20,63 @@
 <body>
 
 <main id="game-shell">
-  <!-- The playfield. tabindex="0" + aria-label make it keyboard-focusable so the input
-       ticket can attach keyboard handlers to a focused element; the renderer draws
-       into it. aria-describedby points at the text alternative below. -->
+  <!-- The playfield. tabindex="0" + aria-label make it keyboard-focusable;
+       the renderer draws into it. aria-describedby points at the text
+       alternative below. -->
   <canvas id="game" width="960" height="720" tabindex="0" role="application"
           aria-label="RAPTOR playfield"
           aria-describedby="game-desc"></canvas>
-  <p id="game-desc" class="sr-only">RAPTOR is a top-down scrolling shooter. Focus the
-    playfield and use the keyboard to fly and shoot. Gameplay is not wired up yet.</p>
+  <p id="game-desc" class="sr-only">RAPTOR is a top-down scrolling shooter. Use WASD or the
+    arrow keys to fly, hold Space or the mouse button to fire, B for a bomb,
+    P or Escape to pause, and M to mute.</p>
 
-  <!-- HUD: values are placeholders until the core/UI tickets populate them. -->
+  <!-- HUD: populated every frame by src/ui/hud.js from core state. -->
   <div id="hud" aria-label="Game status">
     <span class="hud-item">SCORE <strong id="hud-score">0</strong></span>
+    <span class="hud-item">HI <strong id="hud-hiscore">0</strong></span>
     <span class="hud-item">LIVES <strong id="hud-lives">3</strong></span>
     <span class="hud-item">WAVE <strong id="hud-wave">1</strong></span>
+    <span class="hud-item">BOMBS <strong id="hud-bombs">1</strong></span>
+    <span class="hud-item" id="hud-shield" hidden>SHIELD</span>
+    <span class="hud-item" id="hud-timers" hidden></span>
+    <span class="hud-item" id="hud-mute" hidden>MUTED</span>
   </div>
 
-  <!-- Overlays: one visible at a time, toggled by the UI ticket via `hidden`.
-       Title is shown on load; pause and game-over start hidden. -->
+  <!-- Touch controls: shown only on touch devices (main.js adds .is-touch
+       to the shell). The joystick zone covers the left half, the fire
+       button the right; both are pointer-driven in src/input/dom.js. -->
+  <div id="touch-controls" aria-hidden="true">
+    <div id="joystick-zone" role="presentation"></div>
+    <div id="joystick" role="presentation">
+      <div id="joystick-knob"></div>
+    </div>
+    <button id="fire-button" type="button" tabindex="-1">FIRE</button>
+  </div>
+
+  <!-- Overlays: one visible at a time, toggled by main.js via `hidden`. -->
   <div id="overlay-title" class="overlay" role="dialog" aria-modal="false" aria-labelledby="title-heading">
     <h1 id="title-heading" class="wordmark">RAPTOR</h1>
     <p class="overlay-sub">Top-down scrolling shooter</p>
-    <p class="overlay-hint">Gameplay coming soon</p>
+    <p class="overlay-hint">WASD / arrows · Space or hold mouse to fire · B bomb · P pause · M mute</p>
+    <button id="btn-start" type="button">START</button>
+    <p class="overlay-hint">or press Enter</p>
   </div>
 
   <div id="overlay-pause" class="overlay" role="dialog" aria-modal="true" aria-labelledby="pause-heading" hidden>
     <h2 id="pause-heading">PAUSED</h2>
-    <p class="overlay-hint">Press P to resume</p>
+    <button id="btn-resume" type="button">RESUME</button>
+    <p class="overlay-hint">Press P or Esc to resume</p>
   </div>
 
   <div id="overlay-gameover" class="overlay" role="dialog" aria-modal="true" aria-labelledby="gameover-heading" hidden>
     <h2 id="gameover-heading">GAME OVER</h2>
-    <p class="overlay-hint">Press Enter to restart</p>
+    <p class="overlay-score">SCORE <strong id="gameover-score">0</strong></p>
+    <p class="overlay-score">HI-SCORE <strong id="gameover-hiscore">0</strong></p>
+    <button id="btn-restart" type="button">RESTART</button>
+    <p class="overlay-hint">Press R or Enter to restart</p>
   </div>
 </main>
 
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

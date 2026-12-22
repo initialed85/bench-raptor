@@ -1,4 +1,5 @@
-/* RAPTOR — shell styling. Layout only: HUD/overlay wiring lands with later tickets. */
+/* RAPTOR — shell styling. HUD/overlays are wired by src/main.js; touch
+   controls appear only when main.js marks the shell .is-touch. */
 :root {
   --bg: #0a0e1a;
   --ink: #f4f7ff;
@@ -86,6 +87,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+#hud { flex-wrap: wrap; row-gap: 0.25rem; }
+
+#hud-timers { color: var(--accent); }
+#hud-mute { color: var(--accent-2); }
+
 .overlay {
   position: absolute;
   inset: 0;
@@ -126,6 +132,86 @@ body {
   text-transform: uppercase;
   color: var(--accent-2);
 }
+
+/* Overlay buttons: keyboard/touch targets for start/resume/restart. */
+.overlay button {
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bg);
+  background: var(--accent);
+  border: 0;
+  border-radius: 6px;
+  padding: 0.7rem 1.6rem;
+  cursor: pointer;
+}
+
+.overlay button:hover, .overlay button:focus-visible { filter: brightness(1.15); }
+
+.overlay-score { margin: 0; font-size: 1.1rem; letter-spacing: 0.08em; }
+.overlay-score strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* Touch controls: hidden until main.js detects a touch device. The
+   joystick base follows the touch point (position set from JS); the
+   fire button sits bottom-right. */
+#touch-controls { display: none; }
+#game-shell.is-touch #touch-controls { display: block; }
+
+/* Left-half capture zone: owns pointer events, positions the visual. */
+#joystick-zone {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 50%;
+  touch-action: none;
+  z-index: 4;
+}
+
+#joystick {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  border: 2px solid rgba(66, 232, 255, 0.55);
+  border-radius: 50%;
+  background: rgba(10, 14, 26, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  z-index: 5;
+}
+
+#joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  background: var(--accent-2);
+}
+
+#fire-button {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 179, 0, 0.7);
+  background: rgba(255, 179, 0, 0.18);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  touch-action: none;
+  z-index: 5;
+}
+
+#fire-button.active { background: rgba(255, 179, 0, 0.55); }
+
+#game-shell.is-touch #game { touch-action: none; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
