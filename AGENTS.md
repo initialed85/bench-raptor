@@ -8,7 +8,9 @@
   Tests: `node --test tools/*.test.mjs`. Playable since ticket 15:
   `src/main.js` fixed-step loop + `src/input/` router + `src/render/` +
   `src/ui/` HUD. `tools/play-probe.mjs` is the headless-Chrome acceptance
-  probe (local only). Audio (WebAudio synth) is still a later ticket.
+  probe (local only). `tools/smoke.mjs` is the ticket-18 smoke/perf gate
+  (`node tools/smoke.mjs`, 60s perf window; `--quick` = 10s) — local
+  only, not CI.
 - Dev loop: `./tools/dev.sh` (static server, port 8765). CI: `.woodpecker/`
   lint + test only — no `build.yaml` until the deploy ticket adds it.
   Deploy manifests in home-ops `clusters/dev/applications/raptor/` do not
