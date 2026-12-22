@@ -1,0 +1,59 @@
+<!doctype html>
+<!--
+  RAPTOR — shell. No build step: this file, style.css and src/ are served verbatim.
+  Every asset is generated at runtime (procedural sprites, WebAudio synth), so there
+  are no image or sample files to load. No game logic is wired yet — the HUD and
+  overlay containers below are styling-only placeholders for later tickets.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="RAPTOR — a top-down scrolling shooter, homage to the 1991 Apogee Raptor.">
+<title>RAPTOR</title>
+<!-- inline SVG favicon: keeps the zero-external-asset rule while giving the tab a mark -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0e1a'/%3E%3Cpath d='M16 5 L24 26 L19 26 L16 18 L13 26 L8 26 Z' fill='%23ffb300'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="game-shell">
+  <!-- The playfield. tabindex="0" + aria-label make it keyboard-focusable so the input
+       ticket can attach keyboard handlers to a focused element; the renderer draws
+       into it. aria-describedby points at the text alternative below. -->
+  <canvas id="game" width="960" height="720" tabindex="0" role="application"
+          aria-label="RAPTOR playfield"
+          aria-describedby="game-desc"></canvas>
+  <p id="game-desc" class="sr-only">RAPTOR is a top-down scrolling shooter. Focus the
+    playfield and use the keyboard to fly and shoot. Gameplay is not wired up yet.</p>
+
+  <!-- HUD: values are placeholders until the core/UI tickets populate them. -->
+  <div id="hud" aria-label="Game status">
+    <span class="hud-item">SCORE <strong id="hud-score">0</strong></span>
+    <span class="hud-item">LIVES <strong id="hud-lives">3</strong></span>
+    <span class="hud-item">WAVE <strong id="hud-wave">1</strong></span>
+  </div>
+
+  <!-- Overlays: one visible at a time, toggled by the UI ticket via `hidden`.
+       Title is shown on load; pause and game-over start hidden. -->
+  <div id="overlay-title" class="overlay" role="dialog" aria-modal="false" aria-labelledby="title-heading">
+    <h1 id="title-heading" class="wordmark">RAPTOR</h1>
+    <p class="overlay-sub">Top-down scrolling shooter</p>
+    <p class="overlay-hint">Gameplay coming soon</p>
+  </div>
+
+  <div id="overlay-pause" class="overlay" role="dialog" aria-modal="true" aria-labelledby="pause-heading" hidden>
+    <h2 id="pause-heading">PAUSED</h2>
+    <p class="overlay-hint">Press P to resume</p>
+  </div>
+
+  <div id="overlay-gameover" class="overlay" role="dialog" aria-modal="true" aria-labelledby="gameover-heading" hidden>
+    <h2 id="gameover-heading">GAME OVER</h2>
+    <p class="overlay-hint">Press Enter to restart</p>
+  </div>
+</main>
+
+</body>
+</html>
