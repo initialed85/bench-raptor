@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+*.log
+tools/out/
+screenshots/
+
+# pi agent session state, not repo content
+.pi/
