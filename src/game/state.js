@@ -4,7 +4,7 @@
  * advances it. Player damage / respawn live here because every hit source
  * (enemy bullets, ramming, hazards) funnels through `damagePlayer`.
  */
-import { PLAYER, POWERUP, WAVE } from './config.js';
+import { EXTRA_LIFE, PLAYER, POWERUP, WAVE } from './config.js';
 import { createRng } from './rng.js';
 import { createPlayer, playfield } from './entities.js';
 import { resetCombo } from './score.js';
@@ -27,6 +27,7 @@ export function createGame(seed) {
     spawnInterval: WAVE.baseSpawnInterval,
     player: createPlayer(),
     lives: PLAYER.startLives,
+    nextExtraLife: EXTRA_LIFE.every, // next score milestone that grants a life
     score: 0,
     comboCount: 0,
     comboTimer: 0,

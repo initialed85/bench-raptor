@@ -10,11 +10,17 @@ import { createEnemyBullet, directionTo, offPlayfield, playfield } from './entit
 import { dropPowerUp } from './powerups.js';
 
 export const ARCHETYPES = Object.freeze({
-  drone: { hp: 2, speed: 95, radius: 13, score: 100, dropChance: 0.05 },
-  weaver: { hp: 3, speed: 120, radius: 14, score: 150, dropChance: 0.08 },
-  gunship: { hp: 5, speed: 70, radius: 16, score: 250, dropChance: 0.12, fireInterval: 1.6, burst: 3 },
+  drone: { hp: 2, speed: 95, radius: 13, score: 100, dropChance: 0.16 },
+  weaver: { hp: 3, speed: 120, radius: 14, score: 150, dropChance: 0.22 },
+  gunship: { hp: 5, speed: 70, radius: 16, score: 250, dropChance: 0.30, fireInterval: 1.6, burst: 3 },
   tank: { hp: 14, speed: 45, radius: 24, score: 400, dropChance: 1, armour: 1 },
-  boss: { hp: 70, speed: 55, radius: 38, score: 2000, dropChance: 1 },
+  // Boss patterns: radial ring, then aimed triple (spread ±aimedSpread).
+  // fireInterval delays the first volley until the boss has settled.
+  boss: {
+    hp: 48, speed: 55, radius: 38, score: 2000, dropChance: 1, fireInterval: 1.2,
+    radialCount: 10, radialSpeed: 185, radialInterval: 2.6,
+    aimedSpeed: 300, aimedSpread: 0.14, aimedInterval: 1.3,
+  },
 });
 
 /** Archetypes unlocked by wave (tank is the guaranteed power-up dropper). */
@@ -115,22 +121,28 @@ function fireEnemy(state, enemy, dt) {
   } else if (enemy.type === 'boss' && enemy.y > 0) {
     enemy.fireTimer -= dt;
     if (enemy.fireTimer <= 0) {
+      const boss = ARCHETYPES.boss;
       enemy.patternIndex = (enemy.patternIndex + 1) % 2;
       if (enemy.patternIndex === 0) {
-        // Radial burst.
-        for (let i = 0; i < 12; i += 1) {
-          const angle = (i / 12) * Math.PI * 2 + enemy.t;
+        // Radial ring, rotating with the boss's age.
+        for (let i = 0; i < boss.radialCount; i += 1) {
+          const angle = (i / boss.radialCount) * Math.PI * 2 + enemy.t;
           state.enemyBullets.push(
-            createEnemyBullet(enemy.x, enemy.y, Math.cos(angle) * 200, Math.sin(angle) * 200),
+            createEnemyBullet(enemy.x, enemy.y, Math.cos(angle) * boss.radialSpeed, Math.sin(angle) * boss.radialSpeed),
           );
         }
-        enemy.fireTimer = 2.2 / state.fireRateMultiplier;
+        enemy.fireTimer = boss.radialInterval / state.fireRateMultiplier;
       } else {
-        // Aimed triple.
-        aimBullet(state, enemy, 300);
-        aimBullet(state, enemy, 300);
-        aimBullet(state, enemy, 300);
-        enemy.fireTimer = 1.1 / state.fireRateMultiplier;
+        // Aimed triple, fanned so all three can be dodged, not stacked.
+        const dir = directionTo(enemy, state.player);
+        const baseAngle = Math.atan2(dir.y, dir.x);
+        for (const offset of [-boss.aimedSpread, 0, boss.aimedSpread]) {
+          const angle = baseAngle + offset;
+          state.enemyBullets.push(
+            createEnemyBullet(enemy.x, enemy.y + enemy.radius, Math.cos(angle) * boss.aimedSpeed, Math.sin(angle) * boss.aimedSpeed),
+          );
+        }
+        enemy.fireTimer = boss.aimedInterval / state.fireRateMultiplier;
       }
     }
   }
