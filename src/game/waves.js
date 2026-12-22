@@ -7,6 +7,7 @@
 import { WAVE } from './config.js';
 import { availableArchetypes, createEnemy, isBossWave } from './enemies.js';
 import { playfield } from './entities.js';
+import { pushEvent } from './events.js';
 
 export function waveParams(wave) {
   const n = Math.max(1, wave);
@@ -46,7 +47,9 @@ export function startBanner(state) {
 
 function spawnBoss(state) {
   const { width } = playfield();
-  state.enemies.push(createEnemy('boss', width / 2, state.wave, state.rng, state.hpMultiplier));
+  const boss = createEnemy('boss', width / 2, state.wave, state.rng, state.hpMultiplier);
+  state.enemies.push(boss);
+  pushEvent(state, 'boss', { x: boss.x, y: boss.y });
   state.spawned += 1;
 }
 

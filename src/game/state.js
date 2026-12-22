@@ -8,6 +8,7 @@ import { PLAYER, POWERUP, WAVE } from './config.js';
 import { createRng } from './rng.js';
 import { createPlayer, playfield } from './entities.js';
 import { resetCombo } from './score.js';
+import { pushEvent } from './events.js';
 
 export function createGame(seed) {
   const state = {
@@ -36,6 +37,7 @@ export function createGame(seed) {
     powerups: [],
     hazards: [],
     shield: false,
+    events: [], // shell-facing queue (renderer/audio), drained per frame
     spreadTimer: 0, // seconds remaining
     rapidTimer: 0,
     bombs: POWERUP.startBombStock,
@@ -60,6 +62,7 @@ export function damagePlayer(state) {
   if (state.shield) {
     state.shield = false;
     resetCombo(state);
+    pushEvent(state, 'playerHit', { x: player.x, y: player.y, shield: true });
     return 'shield';
   }
   state.lives -= 1;
@@ -68,9 +71,11 @@ export function damagePlayer(state) {
   if (state.lives <= 0) {
     player.alive = false;
     state.phase = 'gameover';
+    pushEvent(state, 'playerHit', { x: player.x, y: player.y, gameover: true });
     return 'gameover';
   }
   respawnPlayer(state);
+  pushEvent(state, 'playerHit', { x: player.x, y: player.y });
   return 'hit';
 }
 

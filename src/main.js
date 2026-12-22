@@ -19,7 +19,8 @@ import { Renderer } from './render/renderer.js';
 import { createInput } from './input/router.js';
 import { bindInput, isTouchDevice } from './input/dom.js';
 import { createHud } from './ui/hud.js';
-import { loadHiScore, saveHiScore, loadMuted, saveMuted } from './ui/storage.js';
+import { loadHiScore, saveHiScore } from './ui/storage.js';
+import { createAudioEngine } from './audio/audio.js';
 
 /**
  * Fixed-step accumulator. `advance(nowMs)` returns how many whole steps
@@ -80,7 +81,13 @@ export function startGame(doc = typeof document !== 'undefined' ? document : nul
 
   const storage = typeof localStorage !== 'undefined' ? localStorage : undefined;
   let hiScore = loadHiScore(storage);
-  let muted = loadMuted(storage);
+  // Audio owns the mute flag (persisted in storage); the HUD reads it back
+  // through showPhase(). The context is created lazily on first gesture.
+  const audio = createAudioEngine({ storage });
+  const onGesture = () => audio.unlock();
+  window.addEventListener('keydown', onGesture);
+  window.addEventListener('pointerdown', onGesture);
+  window.addEventListener('touchstart', onGesture, { passive: true });
   let phase = 'title';
   let state = createGame(freshSeed());
   let wasGameOver = false;
@@ -126,10 +133,11 @@ export function startGame(doc = typeof document !== 'undefined' ? document : nul
       if (hiEl) hiEl.textContent = String(hiScore);
     }
     const muteEl = doc.getElementById('hud-mute');
-    if (muteEl) muteEl.hidden = !muted;
+    if (muteEl) muteEl.hidden = !audio.isMuted();
   }
 
   function startRun() {
+    audio.unlock();
     state = createGame(freshSeed());
     wasGameOver = false;
     step.reset();
@@ -139,7 +147,7 @@ export function startGame(doc = typeof document !== 'undefined' ? document : nul
 
   function handleAction(action) {
     if (action === 'mute') {
-      muted = saveMuted(storage, !muted);
+      audio.toggleMute();
       showPhase(); // refresh the MUTED indicator
       return;
     }
@@ -176,6 +184,7 @@ export function startGame(doc = typeof document !== 'undefined' ? document : nul
     requestAnimationFrame(frame);
     const { input, actions } = router.poll();
     for (const action of actions) handleAction(action);
+    audio.setPlaying(phase === 'playing');
 
     if (phase === 'playing') {
       const steps = step.advance(nowMs);
@@ -186,6 +195,7 @@ export function startGame(doc = typeof document !== 'undefined' ? document : nul
       if (state.phase === 'gameover' && !wasGameOver) {
         wasGameOver = true;
         phase = 'gameover';
+        audio.setPlaying(false);
         showPhase();
       }
       if (state.score > hiScore) hiScore = saveHiScore(storage, state.score);
@@ -196,6 +206,9 @@ export function startGame(doc = typeof document !== 'undefined' ? document : nul
       step.reset(); // title/gameover: drop any accumulated time
     }
 
+    // Audio reads a copy of the event queue; renderer.render() below
+    // drains it for juice, so both shells see the same events.
+    audio.handleEvents(state.events);
     lastRenderMs = nowMs;
     renderer.render(state, lastRenderMs);
     renderHud(state, hiScore);
@@ -209,7 +222,8 @@ export function startGame(doc = typeof document !== 'undefined' ? document : nul
     get state() { return state; },
     get phase() { return phase; },
     get hiScore() { return hiScore; },
-    get muted() { return muted; },
+    get muted() { return audio.isMuted(); },
+    audio,
     renderer,
     router,
     start: startRun,
@@ -223,6 +237,10 @@ export function startGame(doc = typeof document !== 'undefined' ? document : nul
       doc.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('touchstart', onFirstTouch);
+      window.removeEventListener('keydown', onGesture);
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('touchstart', onGesture);
+      audio.dispose();
     },
   };
 }
