@@ -185,6 +185,9 @@ try {
   check('resume after tab-hidden', await waitFor(`window.__raptor.phase === 'playing'`, 6000));
 
   // ---- perf window -------------------------------------------------------
+  // Reset the downgrade flag: it must only ever describe this window,
+  // never a downgrade from an earlier phase of the run.
+  downgradeLogSeen = false;
   check('perf: fresh run boots for perf window', await load());
   await press('Enter');
   check('perf: run starts', await waitFor(`window.__raptor.phase === 'playing'`, 6000));
@@ -226,13 +229,18 @@ try {
     particleCapAtFinalLevel: particleCap(finalSnapshot?.quality?.level ?? 0),
     rafFrames: frames, rafAvgFps: frames ? frames / (PERF_SECONDS) : 0,
   };
+  // Note: staying at quality level 0 for the whole window is the
+  // healthy case (fps gate above) — the ladder itself is proven by
+  // the throttled phase below, not by transitions recorded here.
   check('perf: fps >= 45 or adaptive downgrade observed', fps.pass, fps.reason);
-  check('perf: quality ladder demonstrable (transitions recorded)', transitions.length >= 1, `levels ${transitions.join(' -> ')}`);
   if (mem.available) check('perf: no runaway heap growth', mem.pass, mem.reason);
   else console.log(`SKIP  perf: heap growth (performance.memory unavailable)`);
 
   // Adaptive downgrade: 6x CPU throttling must walk the quality ladder
   // down (the fps EMA drops below 45 and _adaptQuality steps the level).
+  // Reset the flag again so adaptiveDowngrade.downgradeLogSeen is
+  // attributable to this phase only.
+  downgradeLogSeen = false;
   await send('Emulation.setCPUThrottlingRate', { rate: 6 });
   check('adaptive: throttled run boots', await load());
   await press('Enter');
