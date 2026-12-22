@@ -159,6 +159,7 @@ export const SPRITE_CATALOGUE = Object.freeze([
   { name: 'tile-water', kind: 'terrain', w: 128, h: 128, variants: ['default', 'alt'] },
   { name: 'tile-road', kind: 'terrain', w: 128, h: 128, variants: ['default', 'alt'] },
   { name: 'tile-crater', kind: 'terrain', w: 128, h: 128, variants: ['default', 'alt'] },
+  { name: 'tile-detail', kind: 'terrain', w: 128, h: 128, variants: ['default', 'alt'] },
   { name: 'tile-mountain', kind: 'terrain', w: 128, h: 96, variants: ['default', 'alt'] },
   { name: 'glow', kind: 'glow', w: 64, h: 64, variants: ['orange', 'cyan', 'red', 'green', 'white', 'violet'] },
 ]);

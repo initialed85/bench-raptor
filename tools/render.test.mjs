@@ -190,6 +190,48 @@ test('every :alt tile parallax may generate exists in the catalogue', async () =
   }
 });
 
+test('parallax is one ground: mid is ground-only, near is a transparent detail overlay, far is an anchored ridge', async () => {
+  const { PARALLAX_LAYERS } = await import('../src/render/parallax.js');
+  const byName = Object.fromEntries(PARALLAX_LAYERS.map((l) => [l.name, l]));
+  assert.deepEqual(Object.keys(byName).sort(), ['far', 'mid', 'near']);
+  // No biome blocks in the ground layer: grass only (craters live in the
+  // transparent detail overlay, never as opaque tiles).
+  assert.equal(byName.mid.tile, 'tile-grass');
+  assert.equal(byName.mid.tiles, undefined);
+  // Near layer must be the transparent detail tile, never opaque ground.
+  assert.deepEqual(byName.near.tiles, ['tile-detail']);
+  // Far ridge is anchored at a horizon (not a full-height scrolling stack)
+  // and drifts horizontally, so it never repeats peaks vertically.
+  assert.equal(byName.far.drift, 'x');
+  assert.ok(byName.far.bottom < 1);
+  assert.equal(byName.mid.drift, 'y');
+  assert.equal(byName.near.drift, 'y');
+});
+
+test('tile-detail exists as a 128x128 terrain tile with default + alt variants', () => {
+  const spec = spriteByName('tile-detail');
+  assert.ok(spec);
+  assert.equal(spec.kind, 'terrain');
+  assert.equal(spec.w, 128);
+  assert.equal(spec.h, 128);
+  assert.deepEqual(spec.variants, ['default', 'alt']);
+});
+
+test('ground tiles are drawn seam-free: wrapped detail, periodic ridge, no road edge bands', () => {
+  const body = read('src/render/sprites.js');
+  assert.match(body, /function wrapDraw/, 'wrapped-detail helper missing');
+  assert.match(body, /knots\[\(i \+ 1\) % 3\]/, 'mountain skyline must be periodic (shared edge knot)');
+  assert.match(body, /for \(let y = 0; y < h; y \+= 32\) ctx\.fillRect\(w \/ 2 - 2, y, 4, 12\)/, 'road/detail dash period 32 must divide the tile height');
+  assert.doesNotMatch(body, /ctx\.fillRect\(0, 0, w, 8\)/, 'road edge bands drew a hard line every tile');
+});
+
+test('parallax scroll is phase-locked and bands blend instead of hard-clipping', () => {
+  const body = read('src/render/parallax.js');
+  assert.match(body, /const travelled = scrollY \* layer\.rate/, 'offset and strip row must derive from one travelled value');
+  assert.match(body, /mod\(baseRow \+ row, layer\.strip\.length\)/, 'strip row must be phase-locked to the scroll offset');
+  assert.match(body, /#haze\(ctx, bandTop\)/, 'mid band must fade into the sky, not hard-cut');
+});
+
 test('drainEvents clears every event alias, not just `events`', () => {
   const raw = { lastEvents: [{ type: 'kill', x: 1, y: 2 }], eventQueue: [{ type: 'hit' }] };
   const s = normalize(raw, { drainEvents: true });
