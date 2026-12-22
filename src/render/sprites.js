@@ -7,7 +7,7 @@
  * Browser-only (document.createElement('canvas')). The catalogue of what to
  * draw lives in pure.js so node tests can assert it without a DOM.
  */
-import { SPRITE_CATALOGUE, mulberry32, randInt, randRange, pick } from './pure.js';
+import { SPRITE_CATALOGUE, mulberry32, randRange, pick } from './pure.js';
 
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -222,28 +222,85 @@ function drawPowerup(ctx, w, h, variant) {
 
 /* ------------------------------ terrain --------------------------------- */
 
+/**
+ * Draw `fn(x, y)` at every wrapped copy of a feature centred at (x, y)
+ * that can intersect a w×h tile. Features near an edge are redrawn on
+ * the opposite edge so the tile tiles seamlessly in both axes.
+ */
+function wrapDraw(ctx, w, h, x, y, margin, fn) {
+  const xs = [0];
+  if (x - margin < 0) xs.push(w);
+  if (x + margin > w) xs.push(-w);
+  const ys = [0];
+  if (y - margin < 0) ys.push(h);
+  if (y + margin > h) ys.push(-h);
+  for (const dx of xs) for (const dy of ys) {
+    ctx.save(); ctx.translate(dx, dy); fn(x, y); ctx.restore();
+  }
+}
+
 function speckle(ctx, rng, w, h, count, colors, rMin, rMax) {
   for (let i = 0; i < count; i++) {
     ctx.fillStyle = pick(rng, colors);
     ctx.globalAlpha = randRange(rng, 0.25, 0.7);
-    const r = randRange(rng, rMin, rMax);
-    ctx.beginPath(); ctx.arc(randRange(rng, 0, w), randRange(rng, 0, h), r, 0, Math.PI * 2); ctx.fill();
+    const x = randRange(rng, 0, w), y = randRange(rng, 0, h), r = randRange(rng, rMin, rMax);
+    wrapDraw(ctx, w, h, x, y, r, () => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); });
   }
   ctx.globalAlpha = 1;
+}
+
+function tuft(ctx, x, y) {
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2, y - 5); ctx.moveTo(x, y); ctx.lineTo(x + 2, y - 5); ctx.stroke();
 }
 
 function drawTerrain(ctx, w, h, variant, rng) {
   const kind = variant; // 'grass' | 'desert' | 'water' | 'road' | 'crater' | 'mountain'
   if (kind === 'mountain') {
     ctx.clearRect(0, 0, w, h); // transparent: far parallax layer over the sky/ground
-    const peaks = randInt(rng, 1, 2);
-    for (let i = 0; i < peaks; i++) {
-      const px = randRange(rng, 24, w - 24), ph = randRange(rng, h * 0.6, h * 0.95);
-      const base = h;
-      poly(ctx, [[px - ph * 0.7, base], [px, base - ph], [px + ph * 0.7, base]],
-        linear(ctx, px - ph * 0.7, 0, px + ph * 0.7, 0, [[0, '#475569'], [0.5, '#94a3b8'], [1, '#334155']]), OUTLINE);
-      poly(ctx, [[px - ph * 0.2, base - ph * 0.8], [px, base - ph], [px + ph * 0.2, base - ph * 0.8]], '#e2e8f0', null);
+    // Periodic skyline: knots at x=0, w/3, 2w/3, w. The edge knot is a
+    // constant shared by every mountain tile, so adjacent tiles (whatever
+    // variant the strip picked) meet at the same height with no step.
+    // Only the inner knots vary with the seed.
+    const knots = [0.55, randRange(rng, 0.12, 0.45), randRange(rng, 0.3, 0.65)];
+    const skyline = (x) => {
+      const seg = x / (w / 3), i = Math.min(2, Math.floor(seg)), t = seg - i;
+      return (knots[i] + (knots[(i + 1) % 3] - knots[i]) * t) * h;
+    };
+    const pts = [[0, h]];
+    for (let x = 0; x <= w; x += 8) pts.push([x, skyline(x)]);
+    pts.push([w, h]);
+    poly(ctx, pts, linear(ctx, 0, 0, w, 0, [[0, '#475569'], [0.5, '#94a3b8'], [1, '#334155']]), OUTLINE);
+    // Snowcap on the highest knot; draw at both edges when it is knot[0].
+    const top = knots.indexOf(Math.max(...knots));
+    const capX = top === 0 ? [0, w] : [top * w / 3];
+    for (const cx of capX) {
+      const cy = knots[top] * h, r = Math.min(w / 6, 16);
+      poly(ctx, [[cx - r * 0.5, cy + r * 0.7], [cx, cy], [cx + r * 0.5, cy + r * 0.7]], '#e2e8f0', null);
     }
+    return;
+  }
+  if (kind === 'detail') {
+    // Transparent near-layer overlay: wrapped speckles/tufts, centre dashes
+    // (period 32 divides 128, so dashes continue across wraps) and a
+    // contained crater ring. No opaque fill, so it blends over the ground
+    // instead of cutting a hard band.
+    ctx.clearRect(0, 0, w, h);
+    speckle(ctx, rng, w, h, 50, ['#65a30d', '#3f6212', '#a3a380'], 1, 3);
+    ctx.strokeStyle = 'rgba(22,101,52,0.7)'; ctx.lineWidth = 1.2;
+    for (let i = 0; i < 12; i++) {
+      const x = randRange(rng, 4, w - 4), y = randRange(rng, 4, h - 4);
+      wrapDraw(ctx, w, h, x, y, 6, (tx, ty) => tuft(ctx, tx, ty));
+    }
+    ctx.fillStyle = '#fbbf24';
+    for (let y = 0; y < h; y += 32) ctx.fillRect(w / 2 - 2, y, 4, 12);
+    // Seeded crater disc (contained, so it never crosses a tile edge).
+    if (rng() < 0.5) {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, 34);
+      g.addColorStop(0, 'rgba(12,10,9,0.85)'); g.addColorStop(0.7, 'rgba(41,37,36,0.55)'); g.addColorStop(1, 'rgba(87,83,78,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w / 2, h / 2, 34, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(214,211,209,0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, 30, 0, Math.PI * 2); ctx.stroke();
     return;
   }
   const bases = {
@@ -259,26 +316,31 @@ function drawTerrain(ctx, w, h, variant, rng) {
     ctx.strokeStyle = 'rgba(22,101,52,0.7)'; ctx.lineWidth = 1.2;
     for (let i = 0; i < 14; i++) {
       const x = randRange(rng, 4, w - 4), y = randRange(rng, 4, h - 4);
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2, y - 5); ctx.moveTo(x, y); ctx.lineTo(x + 2, y - 5); ctx.stroke();
+      wrapDraw(ctx, w, h, x, y, 6, (tx, ty) => tuft(ctx, tx, ty));
     }
   } else if (kind === 'desert') {
     speckle(ctx, rng, w, h, 60, bases.desert, 1.5, 4);
     ctx.strokeStyle = 'rgba(146,64,14,0.5)'; ctx.lineWidth = 2;
     for (let i = 0; i < 5; i++) {
-      ctx.beginPath(); ctx.arc(randRange(rng, 10, w - 10), randRange(rng, 10, h - 10), randRange(rng, 8, 22), 0.3, 2.4); ctx.stroke();
+      const x = randRange(rng, 10, w - 10), y = randRange(rng, 10, h - 10), r = randRange(rng, 8, 22);
+      wrapDraw(ctx, w, h, x, y, r, () => { ctx.beginPath(); ctx.arc(x, y, r, 0.3, 2.4); ctx.stroke(); });
     }
   } else if (kind === 'water') {
     speckle(ctx, rng, w, h, 40, bases.water, 2, 5);
     ctx.strokeStyle = 'rgba(186,230,253,0.55)'; ctx.lineWidth = 1.5;
     for (let i = 0; i < 8; i++) {
       const x = randRange(rng, 6, w - 20), y = randRange(rng, 6, h - 6);
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 8, y - 3, x + 16, y); ctx.stroke();
+      wrapDraw(ctx, w, h, x, y, 16, () => {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 8, y - 3, x + 16, y); ctx.stroke();
+      });
     }
   } else if (kind === 'road') {
+    // No edge bands (they drew a hard line every tile) and a dash period
+    // of 32 that divides the 128 tile height, so dashes continue across
+    // tile wraps instead of restarting.
     ctx.fillStyle = '#3f3a36'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#57534e'; ctx.fillRect(0, 0, w, 8); ctx.fillRect(0, h - 8, w, 8);
     ctx.fillStyle = '#fbbf24';
-    for (let y = 8; y < h; y += 24) ctx.fillRect(w / 2 - 2, y, 4, 12);
+    for (let y = 0; y < h; y += 32) ctx.fillRect(w / 2 - 2, y, 4, 12);
     speckle(ctx, rng, w, h, 24, ['#57534e', '#78716c'], 1, 2);
   } else if (kind === 'crater') {
     speckle(ctx, rng, w, h, 70, bases.crater, 1, 3.5);
